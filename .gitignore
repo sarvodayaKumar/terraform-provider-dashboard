@@ -1,0 +1,39 @@
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool, specifically when used with Lockfiles
+# containing the directory of the workspace
+*.out
+
+# Dependency directories (remove the comment below to include)
+# vendor/
+
+# Go workspace file
+go.work
+
+# Terraform provider binary
+terraform-provider-dashboard
+
+# IDE and editor files
+.idea/
+*.iml
+*.iws
+.vscode/
+*.swp
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db

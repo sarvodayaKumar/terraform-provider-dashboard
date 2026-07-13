@@ -4,11 +4,13 @@
 
 This guide explains how to install, configure, and use the custom Terraform provider for dashboard management. The provider exposes a single resource `dashboard_dashboard` that allows you to create, update, and delete dashboards via a REST API.
 
+The provider now includes a real HTTP client implementation that communicates with your dashboard API using the configured endpoint and authentication credentials.
+
 ## Prerequisites
 
 - Go 1.22+ (to build the provider)
 - Terraform 1.5+
-- Access to a dashboard API endpoint (default assumes `http://localhost:8080`)
+- Access to a dashboard API endpoint that follows the expected contract (see API Interaction section below)
 
 ## Building the Provider
 
@@ -27,7 +29,7 @@ mv terraform-provider-dashboard ~/.terraform.d/plugins/
 
 ## Provider Configuration
 
-In your Terraform configuration, declare the provider and optionally set the API URL:
+In your Terraform configuration, declare the provider and set the API URL and authentication:
 
 ```hcl
 terraform {
@@ -40,10 +42,17 @@ terraform {
 }
 
 provider "dashboard" {
-  # Optional: override the default API URL
+  # Required: base URL of your dashboard API
   api_url = "https://dashboards.example.com/api"
+  
+  # Optional: API key for authentication (if your API requires it)
+  # api_key = "your-api-key-here"
 }
 ```
+
+### Authentication
+
+The provider supports API key authentication via the `Authorization: Bearer <token>` header. If your API uses a different authentication mechanism, you may need to modify the provider source code.
 
 ## Managing Dashboards
 
@@ -63,22 +72,41 @@ resource "dashboard_dashboard" "example" {
 
 ### Attributes Exported
 
-- `id` – The dashboard name (used as the identifier).
+- `id` – The dashboard ID (as returned by the API).
 - `name` – Echoes the input name.
 - `description` – Echoes the input description (if provided).
 
 ## API Interaction
 
-The provider interacts with the dashboard API using the following endpoints (conceptual):
+The provider interacts with the dashboard API using the following endpoints:
 
 | Action | Method | Endpoint               | Description                     |
 |--------|--------|------------------------|---------------------------------|
 | Create | POST   | `/dashboards`          | Create a new dashboard          |
-| Read   | GET    | `/dashboards/{name}`   | Retrieve dashboard details      |
-| Update | PUT    | `/dashboards/{name}`   | Update an existing dashboard    |
-| Delete | DELETE | `/dashboards/{name}`   | Delete a dashboard              |
+| Read   | GET    | `/dashboards/{id}`     | Retrieve dashboard details      |
+| Update | PUT    | `/dashboards/{id}`     | Update an existing dashboard    |
+| Delete | DELETE | `/dashboards/{id}`     | Delete a dashboard              |
 
-Replace `{name}` with the dashboard's `name` attribute.
+### Expected API Contract
+
+Your dashboard API should conform to this contract:
+
+**Create Dashboard (POST /dashboards)**
+- Request: `{"name": string, "description": string}`
+- Response: `{"id": string, "name": string, "description": string}`
+
+**Get Dashboard (GET /dashboards/{id})**
+- Response: `{"id": string, "name": string, "description": string}`
+- Returns 404 if dashboard not found
+
+**Update Dashboard (PUT /dashboards/{id})**
+- Request: `{"name": string, "description": string}`
+- Response: `{"id": string, "name": string, "description": string}`
+
+**Delete Dashboard (DELETE /dashboards/{id})**
+- Response: 204 No Content (or 200 with empty body)
+
+All JSON responses should use snake_case or camelCase field names as shown above.
 
 ## Debugging
 
@@ -88,6 +116,8 @@ Enable Terraform logging to see provider communications:
 export TF_LOG=DEBUG
 export TF_LOG_PATH=terraform.log
 ```
+
+You'll see detailed HTTP request and response logs when debugging is enabled.
 
 ## Versioning and Releases
 
@@ -100,16 +130,19 @@ When updating the provider:
 ## Troubleshooting
 
 - **Provider not found** – Ensure the binary is placed in `~/.terraform.d/plugins` or a directory listed in `TF_PLUGIN_CACHE_DIR`.
-- **Authentication errors** – If your API requires authentication, extend the provider configuration to accept tokens or credentials and add headers to HTTP requests.
-- **Unexpected API responses** – Verify the API endpoint matches the expected request/response format; adjust the CRUD functions in `main.go` accordingly.
+- **Authentication errors** – Verify your API key is correct and has the necessary permissions. The provider sends it as a Bearer token in the Authorization header.
+- **Connection errors** – Check that your `api_url` is correct and the API service is reachable.
+- **Unexpected API responses** – Ensure your API follows the expected contract outlined in the API Interaction section. Check the logs with `TF_LOG=DEBUG` to see the actual requests and responses.
+- **404 errors** – Verify the dashboard ID exists and the API endpoint path is correct.
 
 ## Extending the Provider
 
 To add more resources or data sources:
 
-1. Define additional functions similar to `resourceDashboard`.
+1. Define additional resource functions similar to `resourceDashboard`.
 2. Add entries to `ResourcesMap` (or `DataSourcesMap`) in `Provider()`.
-3. Update the provider version and redeploy.
+3. Consider adding more configuration options to the `Config` struct if needed.
+4. Update the provider version and redeploy.
 
 ---
 
