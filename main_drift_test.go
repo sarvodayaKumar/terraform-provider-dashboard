@@ -17,6 +17,7 @@ func TestAccTestDriftDetection(t *testing.T) {
 		t.Skip("skipping acceptance test; set TF_ACC environment variable to run")
 	}
 
+	var dashboardID string
 	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		Providers:         map[string]*schema.Provider{"dashboard": testAccProvider()},
@@ -26,6 +27,7 @@ func TestAccTestDriftDetection(t *testing.T) {
 				// Create initial state
 				Config: testAccCheckDriftConfig(),
 				Check: resource.ComposeTestCheckFunc(
+					captureResourceID("dashboard_dashboard.drift_test", &dashboardID),
 					testAccCheckDashboardExists("dashboard_dashboard.drift_test", "Drift Test Dashboard"),
 					testAccCheckAttributes("dashboard_dashboard.drift_test", map[string]string{
 						"name":        "Drift Test Dashboard",
@@ -37,7 +39,7 @@ func TestAccTestDriftDetection(t *testing.T) {
 				// Modify the resource externally (simulating drift)
 				PreConfig: func() {
 					// Use direct API call to modify the dashboard
-					err := driftDashboardExternally(testAccProviderMeta(), "drift-test-id", "Modified External Description")
+					err := driftDashboardExternally(testAccProviderMeta(), dashboardID, "Modified External Description")
 					if err != nil {
 						t.Fatalf("Failed to create drift: %v", err)
 					}
@@ -83,6 +85,20 @@ func TestAccTestDriftDetection(t *testing.T) {
 	})
 }
 
+// captureResourceID stores the resource's state ID into *into, so a later
+// step's PreConfig can target the real ID the API assigned instead of a
+// hardcoded one.
+func captureResourceID(n string, into *string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[n]
+		if !ok {
+			return fmt.Errorf("not found: %s", n)
+		}
+		*into = rs.Primary.ID
+		return nil
+	}
+}
+
 // Helper function to drift a dashboard externally
 func driftDashboardExternally(meta interface{}, dashboardID, newDescription string) error {
 	config := meta.(*Config)
@@ -111,6 +127,7 @@ func TestAccTestDriftDetectionWithResourceReplace(t *testing.T) {
 		t.Skip("skipping acceptance test; set TF_ACC environment variable to run")
 	}
 
+	var replaceID string
 	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		Providers:         map[string]*schema.Provider{"dashboard": testAccProvider()},
@@ -120,6 +137,7 @@ func TestAccTestDriftDetectionWithResourceReplace(t *testing.T) {
 				// Create initial state with a dashboard
 				Config: testAccCheckDriftReplaceConfig(),
 				Check: resource.ComposeTestCheckFunc(
+					captureResourceID("dashboard_dashboard.drift_replace_test", &replaceID),
 					testAccCheckDashboardExists("dashboard_dashboard.drift_replace_test", "Drift Replace Test Dashboard"),
 				),
 			},
@@ -127,7 +145,7 @@ func TestAccTestDriftDetectionWithResourceReplace(t *testing.T) {
 				// Change a ForceNew attribute externally (name)
 				PreConfig: func() {
 					// Change the name externally - this should force recreation
-					err := driftDashboardExternallyNameOnly(testAccProviderMeta(), "drift-replace-test-id", "Externally Renamed Dashboard")
+					err := driftDashboardExternallyNameOnly(testAccProviderMeta(), replaceID, "Externally Renamed Dashboard")
 					if err != nil {
 						t.Fatalf("Failed to drift name: %v", err)
 					}
