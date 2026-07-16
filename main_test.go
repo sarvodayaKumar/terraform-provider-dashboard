@@ -33,16 +33,16 @@ func TestProviderSchema(t *testing.T) {
 // Mock HTTP server for testing
 type mockServer struct {
 	*httptest.Server
-	dashboards map[string]*Dashboard
-	widgets    map[string]map[string]*Widget // dashboardID -> widgetID -> Widget
+	dashboards  map[string]*Dashboard
+	widgets     map[string]map[string]*Widget // dashboardID -> widgetID -> Widget
 	datasources map[string]*DataSource
 }
 
 func newMockServer() *mockServer {
 	s := &mockServer{
-		Server:     httptest.NewServer(nil),
-		dashboards: make(map[string]*Dashboard),
-		widgets:    make(map[string]map[string]*Widget),
+		Server:      httptest.NewServer(nil),
+		dashboards:  make(map[string]*Dashboard),
+		widgets:     make(map[string]map[string]*Widget),
 		datasources: make(map[string]*DataSource),
 	}
 
