@@ -19,9 +19,9 @@ func TestAccTestDriftDetection(t *testing.T) {
 
 	var dashboardID string
 	resource.Test(t, resource.TestCase{
-		PreCheck:          func() { testAccPreCheck(t) },
-		Providers:         map[string]*schema.Provider{"dashboard": testAccProvider()},
-		CheckDestroy:      testAccCheckDashboardDestroy(),
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    map[string]*schema.Provider{"dashboard": testAccProvider()},
+		CheckDestroy: testAccCheckDashboardDestroy(),
 		Steps: []resource.TestStep{
 			{
 				// Create initial state
@@ -129,9 +129,9 @@ func TestAccTestDriftDetectionWithResourceReplace(t *testing.T) {
 
 	var replaceID string
 	resource.Test(t, resource.TestCase{
-		PreCheck:          func() { testAccPreCheck(t) },
-		Providers:         map[string]*schema.Provider{"dashboard": testAccProvider()},
-		CheckDestroy:      testAccCheckDashboardDestroy(),
+		PreCheck:     func() { testAccPreCheck(t) },
+		Providers:    map[string]*schema.Provider{"dashboard": testAccProvider()},
+		CheckDestroy: testAccCheckDashboardDestroy(),
 		Steps: []resource.TestStep{
 			{
 				// Create initial state with a dashboard

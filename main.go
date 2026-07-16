@@ -32,8 +32,8 @@ func Provider() *schema.Provider {
 		},
 
 		DataSourcesMap: map[string]*schema.Resource{
-			"dashboard_dashboards": dataSourceDashboardList(),
-			"dashboard_widgets":    dataSourceWidgetList(),
+			"dashboard_dashboards":  dataSourceDashboardList(),
+			"dashboard_widgets":     dataSourceWidgetList(),
 			"dashboard_datasources": dataSourceDataSourceList(),
 		},
 
