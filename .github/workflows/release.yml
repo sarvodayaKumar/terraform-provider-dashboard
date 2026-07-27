@@ -1,77 +1,48 @@
-# Release: same pattern as vulnerability-dashboard — runs only after CI
-# succeeds on main, then auto-tags a semver release and attaches
-# cross-platform provider binaries.
+# Release: Create versioned releases of Terraform provider
+# Runs after successful CI run on main
 name: Release
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+
 on:
   workflow_run:
     workflows: ["CI"]
     types: [completed]
     branches: [main]
-permissions:
-  actions: read
-  contents: read
 
 jobs:
-  tag-release:
+  release:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write  # needed for creating tags and releases
     outputs:
-      new_tag: ${{ steps.tag_version.outputs.new_tag }}
+      version: ${{ steps.tag_version.outputs.new_tag }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0
-
-      - name: Bump version and push tag
-        id: tag_version
-        uses: mathieudutour/github-tag-action@a22cf08638b34d5badda920f9daf6e72c477b07b # v6.2
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          default_bump: patch
-          release_branches: main
-
-  build-and-release:
-    needs: tag-release
-    if: needs.tag-release.outputs.new_tag != ''
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0  # needed for tags
 
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: '1.25.x'
 
-      - name: Build provider for all platforms
-        env:
-          VERSION: ${{ needs.tag-release.outputs.new_tag }}
+      - name: Check go.mod tidiness
         run: |
-          mkdir -p dist
-          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
-            os=${target%/*}; arch=${target#*/}
-            ext=""; [ "$os" = "windows" ] && ext=".exe"
-            out="dist/terraform-provider-dashboard_${VERSION}_${os}_${arch}${ext}"
-            echo "Building $out"
-            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -o "$out"
-          done
-          (cd dist && sha256sum * > SHA256SUMS)
+          go mod tidy
+          git diff --exit-code go.mod go.sum || (echo "go.mod or go.sum is not tidy"; git diff; exit 1)
 
-      - name: Create GitHub release with binaries
-        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
+      - name: Bump version and create tag
+        id: tag_version
+        uses: mathieudutour/github-tag-action@a22cf08638b34d5badda920f9daf6e72c477b07b # v6.2
         with:
-          tag: ${{ needs.tag-release.outputs.new_tag }}
-          name: ${{ needs.tag-release.outputs.new_tag }}
-          artifacts: "dist/*"
-          allowUpdates: true
-          skipIfReleaseExists: true
-          token: ${{ secrets.GITHUB_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          release_branches: main
+          tag_prefix: "v"
+
+      - name: Set up GoReleaser
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          version: latest
+          args: release --rm-dist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
