@@ -35,7 +35,7 @@ build:
   script:
     - make build
     - '[ -f terraform-provider-dashboard ] || (echo "Binary not found"; exit 1)'
-    - file terraform-provider-dashboard | grep -q "executable" || (echo "Binary is not executable"; exit 1)
+    - '[ -x terraform-provider-dashboard ] || (echo "Binary is not executable"; exit 1)'
   artifacts:
     name: terraform-provider-dashboard
     paths:
