@@ -5,6 +5,7 @@ stages:
 
 default:
   image: golang:1.25
+  tags: [gitlab-runner]
 
 variables:
   GOPATH: "$CI_PROJECT_DIR/.go"
